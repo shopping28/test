@@ -1,166 +1,796 @@
 <!DOCTYPE html>
-<html>
+<html lang="bn">
 <head>
-  <meta charset="UTF-8">
-  <title>Messenger With Loading</title>
-
+  <meta charset="utf-8" />
+  <title>Premium Single-File Messenger (Firebase + WebRTC)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f0f2f5;
+    /* --------------------
+       Premium-ish UI styles
+       -------------------- */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#4f46e5;
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.03);
+      --success:#10b981;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;
+      background: linear-gradient(180deg,#071124 0%, #071a2b 50%, #02203a 100%);
+      color:#eef2ff;
+      height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .app {
+      width:100%;
+      max-width:1100px;
+      height:90vh;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:14px;
+      display:grid;
+      grid-template-columns:320px 1fr;
+      overflow:hidden;
+      box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+      border:1px solid rgba(255,255,255,0.03);
     }
 
-    /* Loading Screen */
-    #loadingScreen {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100vh;
-      background: white;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      font-size: 22px;
-      font-weight: bold;
-      z-index: 999;
-      border-bottom: 2px solid #2196f3;
+    /* Left panel */
+    .left {
+      padding:18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0));
+      border-right:1px solid rgba(255,255,255,0.02);
+      display:flex;
+      flex-direction:column;
+      gap:12px;
     }
-
-    #chatApp {
-      display: none;
+    .brand {
+      display:flex;
+      gap:12px;
+      align-items:center;
     }
-
-    #chat-box {
-      height: 80vh;
-      overflow-y: scroll;
-      padding: 10px;
-      background: white;
-      border-bottom: 1px solid #ccc;
+    .logo {
+      width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#06b6d4);
+      display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-size:20px;
+      box-shadow: 0 4px 20px rgba(79,70,229,0.25);
     }
+    .brand h1{font-size:16px;margin:0}
+    .brand p{margin:0;color:var(--muted);font-size:13px}
 
-    .msg {
-      padding: 8px 12px;
-      background: #e3f2fd;
-      margin: 6px 0;
-      border-radius: 8px;
-      width: fit-content;
-      max-width: 60%;
+    .search {
+      display:flex;gap:8px;padding:10px;border-radius:10px;background:var(--glass);align-items:center;
+      border:1px solid rgba(255,255,255,0.02);
     }
+    .search input{flex:1;background:transparent;border:0;outline:none;color:inherit}
 
-    .me {
-      background: #c8e6c9;
-      margin-left: auto;
+    .side-actions{display:flex;gap:8px}
+    .btn {
+      padding:8px 12px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.04);
+      cursor:pointer;color:inherit;font-size:14px;
     }
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#06b6d4);border:0;color:white;box-shadow:0 6px 20px rgba(79,70,229,0.2)}
 
-    #input-area {
-      display: flex;
-      padding: 10px;
-      background: #fff;
+    .chats {
+      margin-top:6px;overflow:auto;padding-right:6px;
     }
-
-    #message {
-      flex: 1;
-      padding: 10px;
-      font-size: 16px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
+    .chat-item {
+      display:flex;gap:10px;padding:10px;border-radius:10px;cursor:pointer;align-items:center;
     }
+    .chat-item:hover{background:rgba(255,255,255,0.02)}
+    .avatar{width:44px;height:44px;border-radius:10px;background:#111827;display:flex;align-items:center;justify-content:center;font-weight:600}
+    .chat-meta{flex:1}
+    .chat-meta h3{margin:0;font-size:14px}
+    .chat-meta p{margin:0;color:var(--muted);font-size:12px}
 
-    #sendBtn {
-      padding: 10px 20px;
-      margin-left: 8px;
-      background: #2196f3;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
+    /* Right panel (main area) */
+    .main {
+      display:flex;flex-direction:column;
+    }
+    .topbar {
+      display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid rgba(255,255,255,0.02);
+      background:linear-gradient(180deg, rgba(255,255,255,0.006), transparent);
+    }
+    .top-left{display:flex;gap:12px;align-items:center}
+    .current-chat-name{font-weight:700}
+    .right-actions{display:flex;gap:8px;align-items:center}
+
+    .messages{
+      flex:1;padding:20px;overflow:auto;background:
+      linear-gradient(180deg, rgba(255,255,255,0.005), rgba(255,255,255,0));
+      display:flex;flex-direction:column;gap:12px;
+    }
+    .msg-row{max-width:70%;padding:10px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.015)}
+    .msg-row.me{margin-left:auto;background:linear-gradient(90deg, rgba(79,70,229,0.12), rgba(6,182,212,0.06));border:1px solid rgba(79,70,229,0.12)}
+
+    .composer {
+      padding:12px;border-top:1px solid rgba(255,255,255,0.02);display:flex;gap:8px;align-items:center;background:linear-gradient(180deg, rgba(255,255,255,0.002), transparent)
+    }
+    .composer input[type="text"]{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit;outline:none}
+    .icon-btn{padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;cursor:pointer}
+
+    /* small helpers */
+    .hidden{display:none}
+    .center{display:flex;align-items:center;justify-content:center}
+    .loading-screen{
+      position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,23,0.9), rgba(2,6,23,0.95));
+      display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#fff;z-index:50;
+    }
+    .card {
+      background: rgba(255,255,255,0.02);
+      padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.02)
+    }
+    /* responsive */
+    @media (max-width:900px){
+      .app{grid-template-columns:1fr; height:95vh}
+      .left{display:none}
     }
   </style>
 </head>
-
 <body>
+  <div class="loading-screen" id="globalLoading">
+    <div style="font-size:22px;font-weight:700">🔄 Connecting to Messenger</div>
+    <div style="color:var(--muted);font-size:14px">Initializing Firebase & WebRTC — please wait...</div>
+  </div>
 
-  <!-- 🔥 Top Loading Screen -->
-  <div id="loadingScreen">🔄 Logging in...</div>
+  <div class="app" id="app" style="display:none;position:relative;">
+    <!-- LEFT: sidebar -->
+    <div class="left">
+      <div class="brand">
+        <div class="logo">MG</div>
+        <div>
+          <h1>MessengerG</h1>
+          <p>Single-file premium demo</p>
+        </div>
+      </div>
 
-  <!-- 🔥 Chat Application -->
-  <div id="chatApp">
-    <h2 style="text-align:center; margin:10px 0;">💬 Messenger Demo</h2>
-    <div id="chat-box"></div>
+      <div class="card">
+        <!-- Auth area: Login/Register or profile -->
+        <div id="authArea">
+          <div id="notLogged">
+            <input id="regName" placeholder="Name" style="width:100%;padding:10px;border-radius:8px;margin-bottom:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit"/>
+            <input id="regEmail" placeholder="Email" style="width:100%;padding:10px;border-radius:8px;margin-bottom:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit"/>
+            <input id="regPass" type="password" placeholder="Password" style="width:100%;padding:10px;border-radius:8px;margin-bottom:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit"/>
+            <div style="display:flex;gap:8px">
+              <button class="btn primary" id="btnRegister">Register</button>
+              <button class="btn" id="btnShowLogin">Login</button>
+            </div>
+          </div>
 
-    <div id="input-area">
-      <input id="message" type="text" placeholder="Type a message..." />
-      <button id="sendBtn">Send</button>
+          <div id="loginPanel" class="hidden">
+            <input id="loginEmail" placeholder="Email" style="width:100%;padding:10px;border-radius:8px;margin-bottom:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit"/>
+            <input id="loginPass" type="password" placeholder="Password" style="width:100%;padding:10px;border-radius:8px;margin-bottom:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit"/>
+            <div style="display:flex;gap:8px">
+              <button class="btn primary" id="btnLogin">Login</button>
+              <button class="btn" id="btnAnon">Quick Guest</button>
+            </div>
+            <div style="margin-top:8px;color:var(--muted);font-size:12px">You can use Guest for testing (anonymous).</div>
+          </div>
+
+          <div id="loggedPanel" class="hidden">
+            <div style="display:flex;gap:8px;align-items:center">
+              <div class="avatar" id="myAvatar">U</div>
+              <div>
+                <div id="myName" style="font-weight:700">User</div>
+                <div id="myEmail" style="color:var(--muted);font-size:13px">email@example.com</div>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px">
+              <button class="btn" id="btnSignOut">Sign out</button>
+              <button class="btn" id="btnNewChat">New Chat</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="search card" style="margin-top:12px">
+        <input id="searchChats" placeholder="Search chats..." />
+        <button class="btn" id="clearChats">✕</button>
+      </div>
+
+      <div class="chats card" id="chatsList" style="flex:1;">
+        <!-- Chat items injected here -->
+        <div id="noChats" style="color:var(--muted);font-size:13px">No chats yet. Create New Chat or pick from below.</div>
+      </div>
+
+      <div style="margin-top:10px">
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="openSmsPanel">Live SMS</button>
+          <button class="btn" id="toggleCalls">Calls</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: main -->
+    <div class="main">
+      <div class="topbar">
+        <div class="top-left">
+          <div class="current-chat-name" id="currentChatTitle">Select or start a chat</div>
+          <div style="color:var(--muted);font-size:13px;margin-left:8px" id="chatStatus"></div>
+        </div>
+        <div class="right-actions">
+          <button class="icon-btn" id="startVideoCall">📹 Video</button>
+          <button class="icon-btn" id="startAudioCall">🎧 Voice</button>
+          <button class="icon-btn" id="toggleMic">Mute</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messagesArea">
+        <div class="center" id="emptyState" style="flex-direction:column;color:var(--muted)">
+          <div style="font-size:18px">Welcome 👋</div>
+          <div style="margin-top:6px">Select a chat to start messaging or click New Chat.</div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <input type="text" id="messageInput" placeholder="Write a message..." />
+        <input type="file" id="imgInput" accept="image/*" style="display:none" />
+        <button class="icon-btn" id="btnAttach">📎</button>
+        <button class="icon-btn primary" id="btnSend">Send</button>
+      </div>
     </div>
   </div>
 
-  <!-- Firebase SDK -->
-  <script src="https://www.gstatic.com/firebasejs/10.0.0/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.0.0/firebase-database.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.0.0/firebase-auth.js"></script>
+  <!-- Hidden: Video elements for calls -->
+  <div id="callUI" class="hidden" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:80">
+    <div style="background:rgba(2,6,23,0.9);padding:18px;border-radius:12px;display:flex;flex-direction:column;gap:8px;min-width:320px">
+      <div style="display:flex;gap:8px;align-items:center">
+        <div id="callPeerName" style="font-weight:700">Call</div>
+        <div style="color:var(--muted);font-size:13px" id="callState">Connecting...</div>
+      </div>
+      <video id="localVideo" autoplay muted playsinline style="width:260px;border-radius:8px;background:#000"></video>
+      <video id="remoteVideo" autoplay playsinline style="width:260px;border-radius:8px;background:#000"></video>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button class="btn" id="endCall">End</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase JS (compat for simpler code in one file) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
 
   <script>
-    // Your Firebase Config
-    const firebaseConfig = {
-      apiKey: "AIzaSyBADVBDDm_zHBjfR5w4Vb9hoPOMBTKM0bM",
-      authDomain: "messsger-88f08.firebaseapp.com",
-      databaseURL: "https://messsger-88f08-default-rtdb.firebaseio.com",
-      projectId: "messsger-88f08",
-      storageBucket: "messsger-88f08.firebasestorage.app",
-      messagingSenderId: "369561955424",
-      appId: "1:369561955424:web:6361200bbd174ddf47e705"
-    };
+/* ======================================================
+   CONFIG: তোমার Firebase config (তুমি আগে দিয়েছিলে)
+   ====================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBADVBDDm_zHBjfR5w4Vb9hoPOMBTKM0bM",
+  authDomain: "messsger-88f08.firebaseapp.com",
+  databaseURL: "https://messsger-88f08-default-rtdb.firebaseio.com",
+  projectId: "messsger-88f08",
+  storageBucket: "messsger-88f08.firebasestorage.app",
+  messagingSenderId: "369561955424",
+  appId: "1:369561955424:web:6361200bbd174ddf47e705"
+};
 
-    // Initialize Firebase
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
-    let userId = null;
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+const storage = firebase.storage();
 
-    // 🔥 LOGIN START (Show Loading Screen)
-    firebase.auth().signInAnonymously().then(user => {
-      userId = user.user.uid;
+let currentUser = null;
+let currentChatId = null;
+let currentChatName = null;
+let myProfile = {};
+const chatsCache = {}; // local cache of chat meta
 
-      // Hide loading, show chat
-      document.getElementById("loadingScreen").style.display = "none";
-      document.getElementById("chatApp").style.display = "block";
+// UI refs
+const globalLoading = document.getElementById('globalLoading');
+const appEl = document.getElementById('app');
+const myAvatar = document.getElementById('myAvatar');
+const myNameEl = document.getElementById('myName');
+const myEmailEl = document.getElementById('myEmail');
+const loggedPanel = document.getElementById('loggedPanel');
+const notLogged = document.getElementById('notLogged');
+const loginPanel = document.getElementById('loginPanel');
+const btnShowLogin = document.getElementById('btnShowLogin');
+const btnRegister = document.getElementById('btnRegister');
+const btnLogin = document.getElementById('btnLogin');
+const btnAnon = document.getElementById('btnAnon');
+const btnSignOut = document.getElementById('btnSignOut');
+const btnNewChat = document.getElementById('btnNewChat');
+const chatsList = document.getElementById('chatsList');
+const noChats = document.getElementById('noChats');
+const currentChatTitle = document.getElementById('currentChatTitle');
+const messagesArea = document.getElementById('messagesArea');
+const emptyState = document.getElementById('emptyState');
+const messageInput = document.getElementById('messageInput');
+const btnSend = document.getElementById('btnSend');
+const btnAttach = document.getElementById('btnAttach');
+const imgInput = document.getElementById('imgInput');
+const startVideoCallBtn = document.getElementById('startVideoCall');
+const startAudioCallBtn = document.getElementById('startAudioCall');
+const callUI = document.getElementById('callUI');
+const localVideo = document.getElementById('localVideo');
+const remoteVideo = document.getElementById('remoteVideo');
+const endCallBtn = document.getElementById('endCall');
+const callPeerName = document.getElementById('callPeerName');
+const callState = document.getElementById('callState');
+const toggleMicBtn = document.getElementById('toggleMic');
 
-      loadMessages();
+btnShowLogin.onclick = ()=>{ notLogged.classList.add('hidden'); loginPanel.classList.remove('hidden'); }
+btnRegister.onclick = handleRegister;
+btnLogin.onclick = handleLogin;
+btnAnon.onclick = handleAnon;
+btnSignOut.onclick = signOut;
+btnNewChat.onclick = showNewChatDialog;
+btnSend.onclick = sendMessage;
+btnAttach.onclick = ()=>imgInput.click();
+imgInput.onchange = handleImageSelected;
+startVideoCallBtn.onclick = ()=>startCall('video');
+startAudioCallBtn.onclick = ()=>startCall('audio');
+endCallBtn.onclick = endCurrentCall;
+toggleMicBtn.onclick = toggleMic;
+
+let localStream = null;
+let pc = null;
+let callId = null;
+let isCaller = false;
+let micEnabled = true;
+
+/* -------------------------
+   Auth state observer
+   ------------------------- */
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    currentUser = user;
+    // get profile (or create)
+    let profileRef = db.ref('users/'+user.uid);
+    profileRef.once('value',snap=>{
+      const p = snap.val();
+      if(p){
+        myProfile = p;
+        displayLogged();
+      } else {
+        // create default
+        const newProfile = { name: user.displayName || "Guest "+user.uid.substring(0,6), email: user.email||"", uid:user.uid };
+        profileRef.set(newProfile);
+        myProfile = newProfile;
+        displayLogged();
+      }
+    });
+  } else {
+    currentUser = null;
+    displayLogged();
+  }
+  initUI();
+});
+
+/* -------------------------
+   INIT UI: hide loading once ready
+   ------------------------- */
+function initUI(){
+  globalLoading.style.display = 'none';
+  appEl.style.display = 'grid';
+  // load chats list listener
+  loadChatList();
+}
+
+/* -------------------------
+   Display logged in / out UI
+   ------------------------- */
+function displayLogged(){
+  if(currentUser){
+    notLogged.classList.add('hidden');
+    loginPanel.classList.add('hidden');
+    loggedPanel.classList.remove('hidden');
+    myNameEl.innerText = myProfile.name || ("User "+currentUser.uid.substring(0,6));
+    myEmailEl.innerText = myProfile.email || ("UID: "+currentUser.uid.substring(0,6));
+    myAvatar.innerText = (myProfile.name||'U').substring(0,1).toUpperCase();
+  } else {
+    notLogged.classList.remove('hidden');
+    loginPanel.classList.add('hidden');
+    loggedPanel.classList.add('hidden');
+    myAvatar.innerText = 'U';
+    myNameEl.innerText = 'User';
+    myEmailEl.innerText = 'email@example.com';
+  }
+}
+
+/* -------------------------
+   Register / Login / Guest
+   ------------------------- */
+async function handleRegister(){
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPass').value;
+  if(!email||!pass){ alert('Provide email and password'); return; }
+  try{
+    const res = await auth.createUserWithEmailAndPassword(email, pass);
+    await res.user.updateProfile({displayName: name});
+    // store profile
+    db.ref('users/'+res.user.uid).set({uid:res.user.uid,name:name,email:email,created:Date.now()});
+  }catch(err){ alert('Register error: '+err.message); }
+}
+
+async function handleLogin(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  if(!email||!pass){ alert('Provide email and password'); return; }
+  try{
+    await auth.signInWithEmailAndPassword(email,pass);
+  }catch(err){ alert('Login failed: '+err.message); }
+}
+
+async function handleAnon(){
+  try{
+    await auth.signInAnonymously();
+    // create simple profile
+    db.ref('users/'+auth.currentUser.uid).set({uid:auth.currentUser.uid,name:'Guest '+auth.currentUser.uid.substring(0,6),email:'',created:Date.now()});
+  }catch(err){ alert('Anon fail: '+err.message); }
+}
+
+function signOut(){
+  auth.signOut();
+  // reset UI
+  currentChatId = null;
+  currentChatTitle.innerText = 'Select or start a chat';
+  messagesArea.innerHTML = '';
+  messagesArea.appendChild(emptyState);
+}
+
+/* -------------------------
+   Chats: list and new chat
+   ------------------------- */
+function loadChatList(){
+  const ref = db.ref('chats');
+  ref.on('value',snap=>{
+    const data = snap.val()||{};
+    chatsList.innerHTML = '';
+    const keys = Object.keys(data);
+    if(keys.length===0){
+      chatsList.appendChild(noChats);
+    } else {
+      keys.reverse().forEach(k=>{
+        const c = data[k];
+        const item = document.createElement('div');
+        item.className='chat-item';
+        item.onclick = ()=>openChat(k,c);
+        item.innerHTML = `<div class="avatar">${(c.name||'G').substring(0,1).toUpperCase()}</div>
+                          <div class="chat-meta"><h3>${c.name||'Chat-'+k.substring(0,6)}</h3><p>${c.lastMessage||''}</p></div>`;
+        chatsList.appendChild(item);
+      });
+    }
+  });
+}
+
+function showNewChatDialog(){
+  const name = prompt('New chat name or peer uid (for 1:1):');
+  if(!name) return;
+  // create chat
+  const newChatRef = db.ref('chats').push();
+  newChatRef.set({ name: name, created: Date.now(), createdBy: currentUser?currentUser.uid:'', lastMessage:'' });
+  alert('Chat created: '+name);
+}
+
+/* -------------------------
+   OpenChat: load messages
+   ------------------------- */
+function openChat(chatId, chatMeta){
+  currentChatId = chatId;
+  currentChatName = chatMeta.name||('Chat '+chatId.substring(0,6));
+  currentChatTitle.innerText = currentChatName;
+  messagesArea.innerHTML = '';
+  // listen for messages
+  const msgsRef = db.ref('messages/'+chatId);
+  msgsRef.off(); // remove old listeners if any
+  msgsRef.on('child_added', snap=>{
+    const m = snap.val();
+    addMessageToUI(m);
+  });
+}
+
+/* -------------------------
+   Send message (text)
+   ------------------------- */
+function sendMessage(){
+  if(!currentChatId){ alert('Select or create a chat first'); return; }
+  const text = messageInput.value.trim();
+  if(!text) return;
+  const msgObj = {
+    text,
+    from: currentUser?currentUser.uid:'anon',
+    ts: Date.now(),
+    type: 'text'
+  };
+  db.ref('messages/'+currentChatId).push(msgObj);
+  // update last msg on chat
+  db.ref('chats/'+currentChatId+'/lastMessage').set(text);
+  messageInput.value = '';
+}
+
+/* -------------------------
+   Add message to UI
+   ------------------------- */
+function addMessageToUI(m){
+  // ensure emptyState hidden
+  if(emptyState && emptyState.parentNode) emptyState.remove();
+
+  const div = document.createElement('div');
+  div.className = 'msg-row' + ((m.from=== (currentUser?currentUser.uid:'') ) ? ' me' : '');
+  if(m.type==='image'){
+    const img = document.createElement('img');
+    img.src = m.url;
+    img.style.maxWidth='240px';
+    img.style.borderRadius='8px';
+    div.appendChild(img);
+  } else {
+    div.innerText = (m.text||'');
+  }
+  const meta = document.createElement('div');
+  meta.style.fontSize='11px';meta.style.color='var(--muted)';meta.style.marginTop='6px';
+  const ts = new Date(m.ts||Date.now()).toLocaleString();
+  meta.innerText = (m.from||'') + ' • ' + ts;
+  div.appendChild(meta);
+  messagesArea.appendChild(div);
+  messagesArea.scrollTop = messagesArea.scrollHeight;
+}
+
+/* -------------------------
+   Image upload handling
+   ------------------------- */
+async function handleImageSelected(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  if(!currentChatId){ alert('Select chat first'); return; }
+  const path = 'chat_images/'+currentChatId+'/'+Date.now()+'_'+file.name;
+  const ref = storage.ref(path);
+  const up = ref.put(file);
+  up.on('state_changed', snapshot=>{
+    // could show progress
+  }, err=>{
+    alert('Upload error: '+err.message);
+  }, async ()=>{
+    const url = await ref.getDownloadURL();
+    const msgObj = { type:'image', url, from: currentUser?currentUser.uid:'anon', ts:Date.now() };
+    db.ref('messages/'+currentChatId).push(msgObj);
+    db.ref('chats/'+currentChatId+'/lastMessage').set('[Image]');
+    imgInput.value = '';
+  });
+}
+
+/* ==================================================
+   WebRTC CALLS using Firebase Realtime Database signaling
+   - call records stored at /calls/<callId>
+   - offer/answer/ice candidates are written to db for peer
+   ================================================== */
+function generateCallId(){ return 'call_'+Math.random().toString(36).substr(2,9); }
+
+async function startCall(mode='video'){
+  if(!currentChatId){ alert('Open chat to start call'); return; }
+  if(!currentUser){ alert('Login first'); return; }
+  isCaller = true;
+  callId = generateCallId();
+  callPeerName.innerText = currentChatName;
+  callState.innerText = 'Calling...';
+
+  // get local stream
+  try{
+    if(mode==='video'){
+      localStream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
+    } else {
+      localStream = await navigator.mediaDevices.getUserMedia({ video:false, audio:true });
+    }
+    localVideo.srcObject = localStream;
+  }catch(err){
+    alert('Microphone/Camera access denied: '+err.message);
+    return;
+  }
+
+  pc = createPeerConnection();
+
+  // add tracks
+  localStream.getTracks().forEach(t=>pc.addTrack(t, localStream));
+
+  // create offer
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  // write call object
+  const callRef = db.ref('calls/'+callId);
+  await callRef.set({
+    chatId: currentChatId,
+    caller: currentUser.uid,
+    mode,
+    offer: { type:offer.type, sdp:offer.sdp },
+    created: Date.now(),
+    status: 'calling'
+  });
+
+  // listen for answer & remote ICE
+  callRef.on('value', snap=>{
+    const val = snap.val();
+    if(!val) return;
+    if(val.answer && pc && pc.remoteDescription==null){
+      const remoteDesc = new RTCSessionDescription(val.answer);
+      pc.setRemoteDescription(remoteDesc).then(()=>{ callState.innerText='Connected'; });
+    }
+  });
+
+  // listen for remote candidates
+  const iceRef = db.ref('calls/'+callId+'/candidates');
+  iceRef.on('child_added', snap=>{
+    const c = snap.val();
+    if(!c) return;
+    try{
+      pc.addIceCandidate(new RTCIceCandidate(c));
+    }catch(err){}
+  });
+
+  callUI.classList.remove('hidden');
+}
+
+function createPeerConnection(){
+  const servers = { iceServers:[ { urls: 'stun:stun.l.google.com:19302' } ] };
+  const pcLocal = new RTCPeerConnection(servers);
+
+  pcLocal.onicecandidate = event=>{
+    if(!event.candidate) return;
+    const cand = event.candidate.toJSON();
+    // write candidate to DB under calls/<callId>/candidates
+    db.ref('calls/'+callId+'/candidates').push(cand);
+  };
+
+  pcLocal.ontrack = event=>{
+    // show remote stream
+    remoteVideo.srcObject = event.streams[0];
+  };
+
+  pcLocal.onconnectionstatechange = ()=>{
+    if(pcLocal.connectionState === 'connected'){
+      callState.innerText = 'Connected';
+    } else {
+      callState.innerText = pcLocal.connectionState;
+    }
+  };
+
+  return pcLocal;
+}
+
+/* -------------------------
+   Answering an incoming call
+   ------------------------- */
+/* We'll implement a listener that watches calls node and alerts the user when
+   a call is created for a chat they are currently viewing (simple demo).
+*/
+db.ref('calls').on('child_added', async snap=>{
+  const data = snap.val();
+  const id = snap.key;
+  // If incoming call is for our current chat and caller is not us
+  if(!data) return;
+  if(data.chatId === currentChatId && data.caller !== (currentUser?currentUser.uid:'')){
+    // show simple prompt to accept
+    const accept = confirm('Incoming '+(data.mode||'call')+' call from '+data.caller+' — Accept?');
+    if(!accept) return;
+    // set callId and answer
+    callId = id;
+    isCaller = false;
+    callPeerName.innerText = 'From: '+data.caller;
+    // get local stream
+    try{
+      if(data.mode==='video'){
+        localStream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
+      } else {
+        localStream = await navigator.mediaDevices.getUserMedia({ video:false, audio:true });
+      }
+      localVideo.srcObject = localStream;
+    }catch(err){
+      alert('Could not get media: '+err.message);
+      return;
+    }
+    pc = createPeerConnection();
+    localStream.getTracks().forEach(t=>pc.addTrack(t, localStream));
+    // set remote desc from offer
+    const remoteDesc = new RTCSessionDescription(data.offer);
+    await pc.setRemoteDescription(remoteDesc);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    // write answer to DB
+    await db.ref('calls/'+callId+'/answer').set({ type:answer.type, sdp:answer.sdp });
+    // listen for candidates (already handled globally)
+    const iceRef = db.ref('calls/'+callId+'/candidates');
+    iceRef.on('child_added', snap2=>{
+      const c = snap2.val();
+      if(c) pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
     });
 
-    // Send message
-    document.getElementById("sendBtn").onclick = () => {
-      const msg = document.getElementById("message").value.trim();
-      if (msg === "") return;
+    db.ref('calls/'+callId+'/status').set('answered');
+    callUI.classList.remove('hidden');
+    callState.innerText = 'Connected';
+  }
+});
 
-      db.ref("messages").push({
-        text: msg,
-        sender: userId,
-        time: Date.now()
-      });
+/* -------------------------
+   End call cleanup
+   ------------------------- */
+async function endCurrentCall(){
+  if(callId){
+    try{ await db.ref('calls/'+callId+'/status').set('ended'); }catch(e){}
+    // optionally remove call node
+    try{ await db.ref('calls/'+callId).remove(); }catch(e){}
+  }
+  if(pc){ try{ pc.close(); }catch(e){} pc=null; }
+  if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
+  callUI.classList.add('hidden');
+  callId = null;
+}
 
-      document.getElementById("message").value = "";
-    };
+/* -------------------------
+   Toggle microphone locally
+   ------------------------- */
+function toggleMic(){
+  if(!localStream) return;
+  micEnabled = !micEnabled;
+  localStream.getAudioTracks().forEach(t=>t.enabled = micEnabled);
+  toggleMicBtn.innerText = micEnabled ? 'Mute' : 'Unmute';
+}
 
-    // Load messages
-    function loadMessages() {
-      db.ref("messages").on("child_added", snap => {
-        displayMessage(snap.val());
-      });
-    }
+/* ==================================================
+   Live SMS UI (client pushes a request to DB)
+   - Server side: set up a Cloud Function or external server
+     that listens to /outgoingSMS and uses Twilio (or local gateway)
+     to send SMS. This demo only stores the outgoing request.
+   ================================================== */
+document.getElementById('openSmsPanel').onclick = ()=>{
+  const to = prompt('Recipient phone (E.164 format, e.g. +8801XXXXXXXXX):');
+  if(!to) return;
+  const body = prompt('Message body:');
+  if(!body) return;
+  // push to DB; server FNs should listen and process
+  db.ref('outgoingSMS').push({
+    to, body, from: currentUser?currentUser.uid:'anon', ts: Date.now(), status:'pending'
+  });
+  alert('SMS queued. Set up a server (Cloud Function) to process outgoingSMS and send via provider (Twilio).');
+};
 
-    function displayMessage(data) {
-      const box = document.getElementById("chat-box");
+/* ==================================================
+   SMS server-side notes (place in your server/cloud function)
+   (NOT included in single-file client for security reasons)
+   --------------------------------------------------
+   Example (Node.js + Firebase Functions + Twilio):
 
-      const div = document.createElement("div");
-      div.classList.add("msg");
-      if (data.sender === userId) div.classList.add("me");
+   exports.processSMS = functions.database.ref('/outgoingSMS/{pushId}')
+     .onCreate(async (snap, context) => {
+       const data = snap.val();
+       // Use Twilio client with ACCOUNT_SID and AUTH_TOKEN (server env vars)
+       const client = require('twilio')(TWILIO_SID, TWILIO_TOKEN);
+       try{
+         const msg = await client.messages.create({ body: data.body, from: TWILIO_NUMBER, to: data.to });
+         return snap.ref.update({ status:'sent', sid: msg.sid });
+       }catch(err){
+         return snap.ref.update({ status:'failed', error: err.message });
+       }
+   });
 
-      div.innerText = data.text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
+   ================================================== */
+
+  // small helper: show toast
+function toast(t){ console.log('TOAST',t); }
+
+/* -------------------------
+   Quick startup: create demo chat if none exists
+   ------------------------- */
+db.ref('chats').once('value',snap=>{
+  if(!snap.exists()){
+    db.ref('chats').push({name:'General', created:Date.now(), lastMessage:'Say hi 👋'});
+  }
+});
+
+/* -------------------------
+   Small UX: allow pressing Enter to send
+   ------------------------- */
+messageInput.addEventListener('keydown', e=>{
+  if(e.key === 'Enter') sendMessage();
+});
+
   </script>
 </body>
 </html>
