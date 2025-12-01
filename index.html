@@ -2,13 +2,36 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Simple Messenger</title>
+  <title>Messenger With Loading</title>
+
   <style>
     body {
       margin: 0;
       font-family: Arial, sans-serif;
       background: #f0f2f5;
     }
+
+    /* Loading Screen */
+    #loadingScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      background: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 22px;
+      font-weight: bold;
+      z-index: 999;
+      border-bottom: 2px solid #2196f3;
+    }
+
+    #chatApp {
+      display: none;
+    }
+
     #chat-box {
       height: 80vh;
       overflow-y: scroll;
@@ -16,6 +39,7 @@
       background: white;
       border-bottom: 1px solid #ccc;
     }
+
     .msg {
       padding: 8px 12px;
       background: #e3f2fd;
@@ -24,15 +48,18 @@
       width: fit-content;
       max-width: 60%;
     }
+
     .me {
       background: #c8e6c9;
       margin-left: auto;
     }
+
     #input-area {
       display: flex;
       padding: 10px;
       background: #fff;
     }
+
     #message {
       flex: 1;
       padding: 10px;
@@ -40,6 +67,7 @@
       border: 1px solid #ccc;
       border-radius: 6px;
     }
+
     #sendBtn {
       padding: 10px 20px;
       margin-left: 8px;
@@ -54,13 +82,18 @@
 
 <body>
 
-  <h2 style="text-align:center; margin:10px 0;">💬 Messenger Demo</h2>
+  <!-- 🔥 Top Loading Screen -->
+  <div id="loadingScreen">🔄 Logging in...</div>
 
-  <div id="chat-box"></div>
+  <!-- 🔥 Chat Application -->
+  <div id="chatApp">
+    <h2 style="text-align:center; margin:10px 0;">💬 Messenger Demo</h2>
+    <div id="chat-box"></div>
 
-  <div id="input-area">
-    <input id="message" type="text" placeholder="Type a message..." />
-    <button id="sendBtn">Send</button>
+    <div id="input-area">
+      <input id="message" type="text" placeholder="Type a message..." />
+      <button id="sendBtn">Send</button>
+    </div>
   </div>
 
   <!-- Firebase SDK -->
@@ -69,7 +102,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.0.0/firebase-auth.js"></script>
 
   <script>
-    // 🔥 আপনার দেয়া Firebase Config
+    // Your Firebase Config
     const firebaseConfig = {
       apiKey: "AIzaSyBADVBDDm_zHBjfR5w4Vb9hoPOMBTKM0bM",
       authDomain: "messsger-88f08.firebaseapp.com",
@@ -81,14 +114,18 @@
     };
 
     // Initialize Firebase
-    const app = firebase.initializeApp(firebaseConfig);
+    firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     let userId = null;
 
-    // Anonymous login
+    // 🔥 LOGIN START (Show Loading Screen)
     firebase.auth().signInAnonymously().then(user => {
       userId = user.user.uid;
-      console.log("Logged in as:", userId);
+
+      // Hide loading, show chat
+      document.getElementById("loadingScreen").style.display = "none";
+      document.getElementById("chatApp").style.display = "block";
+
       loadMessages();
     });
 
@@ -109,8 +146,7 @@
     // Load messages
     function loadMessages() {
       db.ref("messages").on("child_added", snap => {
-        const data = snap.val();
-        displayMessage(data);
+        displayMessage(snap.val());
       });
     }
 
@@ -126,6 +162,5 @@
       box.scrollTop = box.scrollHeight;
     }
   </script>
-
 </body>
 </html>
